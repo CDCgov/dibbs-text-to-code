@@ -58,7 +58,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
 
       - name: Make repo owner lowercase
         id: repo
@@ -88,44 +88,61 @@ jobs:
             echo "Image not found: $IMAGE"
           fi
 
+      # Trivy runs from its container image rather than aquasecurity/trivy-action:
+      # the lockfile check can't read aquasecurity repos from Actions
+      # (github/gh-actions-lock#274). The images are public, so Trivy pulls them
+      # from GHCR itself. HOME persists between steps, so the JSON step reuses
+      # the vulnerability DB the SARIF step downloads. Bump the tag and digest
+      # together (`docker buildx imagetools inspect aquasec/trivy:<tag>`).
+      #
+      # The SARIF report covers every severity, as trivy-action did (it ignored
+      # `severity` for SARIF output unless limit-severities-for-sarif was set).
+      # The severity_level input applies to the JSON report.
       - name: Run Trivy vulnerability scanner (SARIF)
         if: steps.check.outputs.exists == 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: docker://aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e
         with:
-          image-ref: ${{ steps.check.outputs.image }}
-          format: 'sarif'
-          output: 'trivy-${{ matrix.image }}-results.sarif'
-          severity: ${{ steps.params.outputs.severity }}
-          ignore-unfixed: true
-          timeout: '10m'
+          args: >-
+            image
+            --format sarif
+            --output trivy-${{ matrix.image }}-results.sarif
+            --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+            --ignore-unfixed
+            --timeout 10m
+            ${{ steps.check.outputs.image }}
 
       - name: Run Trivy vulnerability scanner (JSON)
         if: steps.check.outputs.exists == 'true'
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: docker://aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e
         with:
-          image-ref: ${{ steps.check.outputs.image }}
-          format: 'json'
-          output: 'trivy-${{ matrix.image }}-results.json'
-          severity: ${{ steps.params.outputs.severity }}
-          ignore-unfixed: true
-          timeout: '10m'
+          args: >-
+            image
+            --skip-db-update
+            --format json
+            --output trivy-${{ matrix.image }}-results.json
+            --severity ${{ steps.params.outputs.severity }}
+            --ignore-unfixed
+            --timeout 10m
+            ${{ steps.check.outputs.image }}
 
       - name: Display Trivy results as table
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: docker://aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e
         with:
-          image-ref: ${{ steps.check.outputs.image }}
-          format: 'table'
+          args: >-
+            image
+            --format table
+            ${{ steps.check.outputs.image }}
 
       - name: Upload Trivy scan results to GitHub Security tab
         if: steps.check.outputs.exists == 'true'
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
           sarif_file: 'trivy-${{ matrix.image }}-results.sarif'
           category: 'vulnerability-scan-${{ matrix.image }}'
 
       - name: Upload JSON results as artifact
         if: steps.check.outputs.exists == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: trivy-results-${{ matrix.image }}
           path: trivy-${{ matrix.image }}-results.json
@@ -172,7 +189,7 @@ jobs:
 
     steps:
       - name: Download scan results
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           pattern: trivy-results-*
           merge-multiple: true
@@ -221,16 +238,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
 
       - name: Download scan results
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        uses: actions/download-artifact@v8.0.2
         with:
           pattern: trivy-results-*
           merge-multiple: true
 
       - name: Send Slack notification
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        uses: actions/github-script@v9.0.0
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
           REBUILD_DISPATCHED: ${{ needs.auto-rebuild.outputs.dispatched }}
