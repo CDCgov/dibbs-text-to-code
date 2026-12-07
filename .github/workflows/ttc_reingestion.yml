@@ -50,7 +50,7 @@ jobs:
           persist-credentials: false
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ secrets.TERRAFORM_TTC_REINGESTION_ARN }}
           role-session-name: ttcReingestionWorkflow
