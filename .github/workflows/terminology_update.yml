@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 2
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.0
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ secrets.TERRAFORM_ROLE_ARN }}
           role-session-name: githubDeploymentWorkflow
@@ -46,7 +46,7 @@ jobs:
           python-version-file: pyproject.toml
 
       - name: Install UV
-        uses: astral-sh/setup-uv@v10.4.0
+        uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
 
