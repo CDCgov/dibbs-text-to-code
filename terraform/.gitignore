@@ -37,7 +37,6 @@ override.tf.json
 terraform.rc
 
 # Extra Goodies
-.terraform.lock.hcl
 .infracost
 terraform.tfstate
 terraform.tfstate.d
