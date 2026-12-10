@@ -25,6 +25,20 @@ class Metadata(FrozenBaseModel):
     """List of the nonstandard codes TTC attempted to resolve."""
     error: str | None = None
     passthrough_reason: PassthroughReason | None = None
+    original_set_id: CdaInstanceIdentifier | None = None
+    """The `setId` of the original eICR, shared by every version of the same eICR."""
+    original_version_number: int | None = None
+    original_effective_time: str | None = None
+    """The raw `effectiveTime` value of the original eICR."""
+    augmented_set_id: CdaInstanceIdentifier | None = None
+    """The `setId` of the eICR written by augmentation.
+
+    Augmentation assigns a new `setId`, so this differs from `original_set_id` unless
+    the original eICR was passed through.
+    """
+    augmented_version_number: int | None = None
+    augmented_effective_time: str | None = None
+    """The raw `effectiveTime` value of the eICR written by augmentation."""
 
 
 class TTCAugmenterOutput(FrozenBaseModel):

@@ -7,7 +7,13 @@ from lxml import etree
 from lxml.etree import Element
 
 from augmentation.models import Metadata, NonstandardCodeInstanceMetadata
-from augmentation.services.eicr_utils import CDA_NSMAP, cda_element, cda_xpath, parse_document
+from augmentation.services.eicr_utils import (
+    CDA_NSMAP,
+    cda_element,
+    cda_xpath,
+    get_document_version,
+    parse_document,
+)
 from shared_models import LOINC_NAME, LOINC_OID, CdaInstanceIdentifier, NonstandardCodeInstance
 
 _AUTHOR_FUNCTION_CODE: str = "code-text-to-code"
@@ -52,6 +58,9 @@ class EICRAugmenter:
                 "/ClinicalDocument/id/@extension"
             ),
         )
+        # Read before augmenting: building the relatedDocument header moves the original
+        # setId and versionNumber elements out of the original tree.
+        self.original_document_version = get_document_version(self._original_element)
         self.deterministic_id_seed = (
             deterministic_id_seed
             or self.original_eicr_id.root
@@ -66,6 +75,7 @@ class EICRAugmenter:
         """Apply augmentation to the eICR."""
         self._handle_document_id_header()
         self._handle_related_document_header()
+        augmented_document_version = get_document_version(self._augmented_element)
         self._augmented_element.append(self._generate_author())
 
         nonstandard_code_metadata: list[NonstandardCodeInstanceMetadata] = []
@@ -94,6 +104,12 @@ class EICRAugmenter:
                 original_eicr_id=self.original_eicr_id,
                 augmented_eicr_id=CdaInstanceIdentifier(root=self.new_doc_id),
                 nonstandard_codes=nonstandard_code_metadata,
+                original_set_id=self.original_document_version.set_id,
+                original_version_number=self.original_document_version.version_number,
+                original_effective_time=self.original_document_version.effective_time,
+                augmented_set_id=augmented_document_version.set_id,
+                augmented_version_number=augmented_document_version.version_number,
+                augmented_effective_time=augmented_document_version.effective_time,
             ),
         )
 

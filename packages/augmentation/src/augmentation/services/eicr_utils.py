@@ -1,8 +1,62 @@
+from dataclasses import dataclass
+
 from lxml import etree
 from lxml.etree import Element
 
+from shared_models import CdaInstanceIdentifier
+
 CDA_NS = "urn:hl7-org:v3"
 CDA_NSMAP = {"cda": CDA_NS}
+
+
+@dataclass(frozen=True)
+class DocumentVersion:
+    """The header values that place an eICR within its set of versions."""
+
+    set_id: CdaInstanceIdentifier | None = None
+    version_number: int | None = None
+    effective_time: str | None = None
+
+
+def get_document_version(root: Element) -> DocumentVersion:
+    """Read the `setId`, `versionNumber`, and `effectiveTime` of an eICR.
+
+    Every value is optional. A missing element, a `setId` with a nullFlavor, or a
+    `versionNumber` that is not an integer is returned as None.
+
+    :param root: The `ClinicalDocument` root element, with its namespaces intact.
+    :returns: The document version header values.
+    """
+    set_id = _first(root, "/ClinicalDocument/setId")
+    version_number = _first(root, "/ClinicalDocument/versionNumber")
+    effective_time = _first(root, "/ClinicalDocument/effectiveTime")
+
+    return DocumentVersion(
+        set_id=(
+            CdaInstanceIdentifier(root=set_id.get("root"), extension=set_id.get("extension"))
+            if set_id is not None and set_id.get("nullFlavor") is None
+            else None
+        ),
+        version_number=to_version_number(
+            version_number.get("value") if version_number is not None else None
+        ),
+        effective_time=effective_time.get("value") if effective_time is not None else None,
+    )
+
+
+def to_version_number(value: str | None) -> int | None:
+    """Convert a `versionNumber` value to an integer, or None if it is not one."""
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+def _first(root: Element, xpath: str) -> Element | None:
+    results = root.xpath(cda_xpath(xpath), namespaces=CDA_NSMAP)
+    return results[0] if results else None
 
 
 def _parse_eicr_xml(doc_data: str) -> Element:
