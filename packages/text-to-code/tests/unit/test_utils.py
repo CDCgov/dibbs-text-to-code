@@ -58,6 +58,12 @@ class TestGetModelInfo:
         spy.assert_not_called()
         assert info == ModelInfo(id=str(tmp_path), author=None, created_at=None, last_modified=None)
 
+    def test_get_model_info_records_version_for_local_path(self, tmp_path):
+        # A local path says nothing about which model release was baked into the image.
+        info = get_model_info(str(tmp_path), "1.0")
+
+        assert info.version == "1.0"
+
     def test_get_model_info_skips_hub_lookup_for_uri(self, mocker):
         # Models served by the inference service are identified by their S3 URI.
         spy = mocker.patch("text_to_code.services.utils.model_info")

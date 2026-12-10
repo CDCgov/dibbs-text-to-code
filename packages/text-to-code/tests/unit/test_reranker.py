@@ -1,7 +1,18 @@
 import pytest
 
-from text_to_code.models.registry import HIGH_SCORE, LOW_SCORE, MAX_MARGIN
-from text_to_code.services.reranker import ScoredResult, rerank
+from text_to_code.models.registry import (
+    HIGH_RANK_THRESHOLD,
+    HIGH_SCORE,
+    LEADER_MARGIN,
+    LOW_SCORE,
+    MAX_MARGIN,
+)
+from text_to_code.services.reranker import (
+    ScoredResult,
+    SelectionCase,
+    classify_selection_case,
+    rerank,
+)
 
 
 class TestReranker:
@@ -124,3 +135,30 @@ class TestReranker:
                 "score": pytest.approx(0.00023571359633933753, abs=2e-6),
             },
         ]
+
+
+class TestClassifySelectionCase:
+    def test_perfect_top_score_is_a_perfect_match(self) -> None:
+        assert classify_selection_case([1.0, 0.99, 0.98]) == SelectionCase.PERFECT_MATCH
+
+    def test_single_perfect_hit_is_a_perfect_match(self) -> None:
+        assert classify_selection_case([1.0]) == SelectionCase.PERFECT_MATCH
+
+    def test_top_score_far_ahead_of_runner_up_is_a_leader(self) -> None:
+        top = 0.97
+        runner_up = 2.0 * top - LEADER_MARGIN - 0.01
+
+        assert classify_selection_case([top, runner_up]) == SelectionCase.LEADER_MARGIN
+
+    def test_several_high_scores_without_a_leader_are_high_rank(self) -> None:
+        scores = [HIGH_RANK_THRESHOLD + 0.02, HIGH_RANK_THRESHOLD + 0.01, 0.5]
+
+        assert classify_selection_case(scores) == SelectionCase.HIGH_RANK_RERANK
+
+    def test_low_scores_fall_through_to_pruned_rerank(self) -> None:
+        scores = [HIGH_RANK_THRESHOLD - 0.1, HIGH_RANK_THRESHOLD - 0.11]
+
+        assert classify_selection_case(scores) == SelectionCase.PRUNED_RERANK
+
+    def test_single_imperfect_hit_falls_through_to_pruned_rerank(self) -> None:
+        assert classify_selection_case([0.99]) == SelectionCase.PRUNED_RERANK

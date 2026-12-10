@@ -17,6 +17,12 @@ TEST_PERSISTENCE_ID = os.environ["TEST_PERSISTENCE_ID"]
 ORIGINAL_EICR_ID = CdaInstanceIdentifier(
     root="c8516bdc-8bb2-40aa-8dae-20a77546488f", extension=None
 )
+ORIGINAL_SET_ID = CdaInstanceIdentifier(
+    root="1.2.840.114350.1.13.380.3.7.1.1", extension="71b21273-c39e-40f9-a932-11e27ba9126d"
+)
+ORIGINAL_EFFECTIVE_TIME = "20200505150045-0400"
+# The frozen test clock (2026-02-13 15:27:57 America/New_York) in UTC.
+AUGMENTED_EFFECTIVE_TIME = "20260213202757"
 
 eicr_path = EXAMPLE_EICRS_DIRECTORY / "basic_test_eicr.xml"
 with eicr_path.open() as f:
@@ -129,6 +135,12 @@ class TestEicrAugmenter:
                     new_translation_xpath="/ClinicalDocument/component/structuredBody/component/section/entry/component/observation/code/translation",
                 )
             ],
+            original_set_id=ORIGINAL_SET_ID,
+            original_version_number=1,
+            original_effective_time=ORIGINAL_EFFECTIVE_TIME,
+            augmented_set_id=CdaInstanceIdentifier(root=augmenter.new_set_id),
+            augmented_version_number=1,
+            augmented_effective_time=AUGMENTED_EFFECTIVE_TIME,
         )
 
     def test_eicr_related_doc(self, snapshot: Snapshot):
@@ -167,6 +179,12 @@ class TestEicrAugmenter:
                     new_translation_xpath="/ClinicalDocument/component/structuredBody/component/section/entry/component/observation/code/translation",
                 )
             ],
+            original_set_id=ORIGINAL_SET_ID,
+            original_version_number=2,
+            original_effective_time=ORIGINAL_EFFECTIVE_TIME,
+            augmented_set_id=CdaInstanceIdentifier(root=augmenter.new_set_id),
+            augmented_version_number=2,
+            augmented_effective_time=AUGMENTED_EFFECTIVE_TIME,
         )
 
     def test_adds_set_id_when_missing(self):
@@ -189,6 +207,39 @@ class TestEicrAugmenter:
         ]
 
         assert set_ids[0].get("root") == augmenter.new_set_id
+        assert result.metadata.original_set_id is None
+        assert result.metadata.augmented_set_id == CdaInstanceIdentifier(root=augmenter.new_set_id)
+
+    def test_metadata_document_version_matches_augmented_xml(self):
+        """Tests the augmented header values in the metadata are the ones written to the eICR."""
+        augmenter = EICRAugmenter(BASIC_ECR, [], deterministic_id_seed=TEST_PERSISTENCE_ID)
+
+        result = augmenter.augment()
+
+        root = etree.fromstring(result.augmented_xml.encode("utf-8"))
+        header = {
+            etree.QName(element).localname: element
+            for element in root
+            if isinstance(element.tag, str)
+        }
+
+        assert result.metadata.augmented_set_id == CdaInstanceIdentifier(
+            root=header["setId"].get("root")
+        )
+        assert str(result.metadata.augmented_version_number) == header["versionNumber"].get("value")
+        assert result.metadata.augmented_effective_time == header["effectiveTime"].get("value")
+        assert result.metadata.original_set_id == ORIGINAL_SET_ID
+        assert result.metadata.original_set_id != result.metadata.augmented_set_id
+
+    def test_metadata_records_build_provenance(self, monkeypatch: pytest.MonkeyPatch):
+        """Tests the metadata records the release and commit baked into the image."""
+        monkeypatch.setenv("TTC_VERSION", "9.9.9")
+        monkeypatch.setenv("GIT_SHA", "test-sha")
+
+        result = EICRAugmenter(BASIC_ECR, []).augment()
+
+        assert result.metadata.ttc_version == "9.9.9"
+        assert result.metadata.git_sha == "test-sha"
 
     def test_adds_version_number_when_missing(self):
         """Tests augmenter adds versionNumber when the original eICR does not have one."""
