@@ -99,4 +99,13 @@ ENV RERANKER_MODEL_PATH="/opt/reranker_model"
 ENV HF_HUB_OFFLINE=1
 ENV TRANSFORMERS_OFFLINE=1
 
+# Build provenance, recorded in the TTC metadata output. Declared last so that a
+# new commit only rebuilds these layers.
+ARG TTC_VERSION=unknown
+ARG GIT_SHA=unknown
+ENV TTC_VERSION=${TTC_VERSION}
+ENV GIT_SHA=${GIT_SHA}
+ENV RETRIEVER_MODEL_VERSION=${RETRIEVER_MODEL_VERSION}
+ENV RERANKER_MODEL_VERSION=${RERANKER_MODEL_VERSION}
+
 CMD ["text_to_code_lambda.lambda_function.handler"]
