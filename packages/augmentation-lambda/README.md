@@ -305,6 +305,14 @@ The current augmentation metadata shape is:
 {
   "original_eicr_id": "<original eICR id>",
   "augmented_eicr_id": "<augmented eICR id>",
+  "original_set_id": "<original eICR setId>",
+  "original_version_number": "<original eICR versionNumber>",
+  "original_effective_time": "<original eICR effectiveTime>",
+  "augmented_set_id": "<augmented eICR setId>",
+  "augmented_version_number": "<augmented eICR versionNumber>",
+  "augmented_effective_time": "<augmented eICR effectiveTime>",
+  "ttc_version": "<TTC release the image was built from>",
+  "git_sha": "<commit the image was built from>",
   "nonstandard_codes": [
     {
       "schematron_error": "<schematron error>",
@@ -324,6 +332,12 @@ The current augmentation metadata shape is:
 ```
 
 The `new_translation_xpath` is generated after the translation element is inserted into the augmented eICR. It is returned as an absolute local-name XPath to the new `translation` element.
+
+The `original_*` and `augmented_*` header fields record the `setId`, `versionNumber`, and `effectiveTime` of both documents. Every version of the same eICR shares one `setId`, so `original_set_id` is the key to group on when counting cases instead of documents. Augmentation assigns a new `setId` derived from the persistence ID, which means two versions of the same eICR receive unrelated `augmented_set_id` values. Anything keyed on the augmented eICR, such as a Reportability Response, has to be mapped back through this file to find the original set.
+
+Both `setId` fields are stored as a root and an extension. The effective times are the raw HL7 timestamps. `original_effective_time` is the sender's value, and `augmented_effective_time` is the time of augmentation in UTC.
+
+When the original eICR is passed through, the `augmented_*` fields equal the `original_*` fields. The header fields are `null` when the eICR does not have the element or cannot be parsed.
 
 The metadata supports traceability between:
 
