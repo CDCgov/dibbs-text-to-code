@@ -21,6 +21,7 @@ _AUTHOR_FUNCTION_CODE_SYSTEM: str = "2.16.840.1.113883.10.20.15.2.7.1"
 _AUTHOR_FUNCTION_CODE_SYSTEM_NAME: str = "eCRDataAugmentation"
 _APPLICATION_CODE_VALUE: str = "text-to-code"
 _APPLICATION_CODE_DISPLAY: str = "Text-to-Code"
+_ORIGINAL_DOCUMENT_SOURCE: str = "original-document"
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,14 @@ class EICRAugmenter:
             or self.original_eicr_id.root
             or self.original_eicr_id.extension
             or ""
+        )
+        # An input that already references an original document has been augmented before.
+        self._input_is_original_document = not self._original_element.xpath(
+            cda_xpath(
+                "/ClinicalDocument/relatedDocument/parentDocument"
+                f"/id[@assigningAuthorityName='{_ORIGINAL_DOCUMENT_SOURCE}']"
+            ),
+            namespaces=CDA_NSMAP,
         )
         self.new_doc_id: str = self._generate_deterministic_id("document")
         self.new_set_id: str = self._generate_deterministic_id("set", self._set_id_seed())
@@ -170,7 +179,7 @@ class EICRAugmenter:
         self._add_previous_element_comment(
             "ClinicalDocument/id of the document to replace ", parent_doc_id
         )
-        if parent_doc_id.get("assigningAuthorityName") == "original-document":
+        if parent_doc_id.get("assigningAuthorityName") == _ORIGINAL_DOCUMENT_SOURCE:
             self._add_previous_element_comment("original-document-id ", parent_doc_id)
         else:
             self._add_previous_element_comment("input-document-id ", parent_doc_id)
@@ -178,6 +187,8 @@ class EICRAugmenter:
             self._original_element, "/ClinicalDocument/setId"
         )
         if parent_set_id is not None:
+            if self._input_is_original_document:
+                parent_set_id.set("assigningAuthorityName", _ORIGINAL_DOCUMENT_SOURCE)
             parent_doc.append(parent_set_id)
             self._add_previous_element_comment("input-document-setId ", parent_set_id)
 
@@ -228,8 +239,12 @@ class EICRAugmenter:
         parent_doc_id = self._get_required_element_by_xpath(
             self._original_element, "/ClinicalDocument/id"
         )
-        if parent_doc_id.get("assigningAuthorityName") is None:
-            parent_doc_id.set("assigningAuthorityName", "original-document")
+        # Senders may set their own assigningAuthorityName on the original document. It
+        # is replaced, because the parent document reference is how consumers find the
+        # original document. An already augmented input keeps the name of the tool
+        # that produced it.
+        if self._input_is_original_document:
+            parent_doc_id.set("assigningAuthorityName", _ORIGINAL_DOCUMENT_SOURCE)
         return parent_doc_id
 
     def _set_id_seed(self) -> str:
@@ -282,6 +297,7 @@ class EICRAugmenter:
         """Generate a new setId element for the augmented eICR document."""
         set_id_tag = cda_element("setId")
         set_id_tag.set("root", self.new_set_id)
+        set_id_tag.set("assigningAuthorityName", _APPLICATION_CODE_VALUE)
         return set_id_tag
 
     def _get_new_effective_time(self) -> Element:
