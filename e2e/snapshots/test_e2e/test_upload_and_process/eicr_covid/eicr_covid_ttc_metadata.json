@@ -1,5 +1,6 @@
 {
   "eicr_metadata": {
+    "effective_time": "20200505150045-0400",
     "eicr_id": {
       "assigning_authority_name": null,
       "displayable": null,
@@ -7,21 +8,32 @@
       "null_flavor": null,
       "root": "10c13861-86a8-4a9a-aec6-b615921178df"
     },
-    "eicr_vendor": null
+    "eicr_vendor": null,
+    "set_id": {
+      "assigning_authority_name": null,
+      "displayable": null,
+      "extension": "8d86218e-0fea-11eb-8216-a80388425cfb",
+      "null_flavor": null,
+      "root": "1.2.840.114350.1.13.380.3.7.1.1"
+    },
+    "version_number": 1
   },
   "error": null,
+  "git_sha": null,
   "model_info": {
     "reranker": {
       "author": "NCHS",
       "created_at": "2026-08-24T19:56:12Z",
       "id": "NCHS/ttc-reranker-v1.0",
-      "last_modified": "2026-08-24T20:48:55Z"
+      "last_modified": "2026-08-24T20:48:55Z",
+      "version": null
     },
     "retriever": {
       "author": "NCHS",
       "created_at": "2026-08-24T19:11:43Z",
       "id": "NCHS/ttc-retriever-v1.0",
-      "last_modified": "2026-08-24T19:53:48Z"
+      "last_modified": "2026-08-24T19:53:48Z",
+      "version": null
     }
   },
   "passthrough_reason": null,
@@ -64,7 +76,11 @@
         "took": 234
       },
       "reranker_processed_results": [],
+      "result_cache_hit": true,
+      "selected_reranker_score": null,
+      "selection_case": null,
       "unmatched_reason": null
     }
-  ]
+  ],
+  "ttc_version": null
 }

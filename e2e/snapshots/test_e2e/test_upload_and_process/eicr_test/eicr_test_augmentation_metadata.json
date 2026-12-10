@@ -1,4 +1,5 @@
 {
+  "augmented_effective_time": "20260213202757",
   "augmented_eicr_id": {
     "assigning_authority_name": null,
     "displayable": null,
@@ -6,7 +7,16 @@
     "null_flavor": null,
     "root": "d44dc1c6-8a0c-5236-906e-12f6475589ec"
   },
+  "augmented_set_id": {
+    "assigning_authority_name": null,
+    "displayable": null,
+    "extension": null,
+    "null_flavor": null,
+    "root": "2683d208-bbec-5d37-8886-3b46fb5ec908"
+  },
+  "augmented_version_number": 1,
   "error": null,
+  "git_sha": null,
   "nonstandard_codes": [
     {
       "field_type": "Lab Test Name Ordered",
@@ -23,6 +33,7 @@
       "schematron_error_xpath": "/ClinicalDocument/component[1]/structuredBody[1]/component[1]/section[1]/entry[1]/observation[1]"
     }
   ],
+  "original_effective_time": "20260101010100-0000",
   "original_eicr_id": {
     "assigning_authority_name": null,
     "displayable": null,
@@ -30,5 +41,14 @@
     "null_flavor": null,
     "root": "c8516bdc-8bb2-40aa-8dae-20a77546488f"
   },
-  "passthrough_reason": null
+  "original_set_id": {
+    "assigning_authority_name": null,
+    "displayable": null,
+    "extension": "59dde121-a25e-486c-ac76-6209cf85a4d9",
+    "null_flavor": null,
+    "root": "1.2.840.114350.1.13.380.3.7.1.1"
+  },
+  "original_version_number": 1,
+  "passthrough_reason": null,
+  "ttc_version": null
 }

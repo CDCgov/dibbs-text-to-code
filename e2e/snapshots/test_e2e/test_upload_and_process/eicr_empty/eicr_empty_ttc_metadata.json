@@ -1,25 +1,38 @@
 {
   "eicr_metadata": {
+    "effective_time": "20200505150045-0400",
     "eicr_id": null,
-    "eicr_vendor": null
+    "eicr_vendor": null,
+    "set_id": {
+      "assigning_authority_name": null,
+      "displayable": null,
+      "extension": "71b21273-c39e-40f9-a932-11e27ba9126d",
+      "null_flavor": null,
+      "root": "1.2.840.114350.1.13.380.3.7.1.1"
+    },
+    "version_number": 1
   },
   "error": null,
+  "git_sha": null,
   "model_info": {
     "reranker": {
       "author": "NCHS",
       "created_at": "2026-08-24T19:56:12Z",
       "id": "NCHS/ttc-reranker-v1.0",
-      "last_modified": "2026-08-24T20:48:55Z"
+      "last_modified": "2026-08-24T20:48:55Z",
+      "version": null
     },
     "retriever": {
       "author": "NCHS",
       "created_at": "2026-08-24T19:11:43Z",
       "id": "NCHS/ttc-retriever-v1.0",
-      "last_modified": "2026-08-24T19:53:48Z"
+      "last_modified": "2026-08-24T19:53:48Z",
+      "version": null
     }
   },
   "passthrough_reason": "no_relevant_schematron_errors",
   "persistence_id": "2025/09/03/1-5f84c7a5-91d7f5c6a2b7c9e08f0d1234",
   "processed_at": "2026-02-13T20:27:00Z",
-  "ttc_schematron_issues": null
+  "ttc_schematron_issues": null,
+  "ttc_version": null
 }
