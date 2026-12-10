@@ -1,3 +1,7 @@
+import os
+
+from pydantic import Field
+
 from shared_models import (
     CdaInstanceIdentifier,
     FrozenBaseModel,
@@ -39,6 +43,10 @@ class Metadata(FrozenBaseModel):
     augmented_version_number: int | None = None
     augmented_effective_time: str | None = None
     """The raw `effectiveTime` value of the eICR written by augmentation."""
+    ttc_version: str | None = Field(default_factory=lambda: os.getenv("TTC_VERSION"))
+    """The TTC release the Lambda image was built from."""
+    git_sha: str | None = Field(default_factory=lambda: os.getenv("GIT_SHA"))
+    """The commit the Lambda image was built from."""
 
 
 class TTCAugmenterOutput(FrozenBaseModel):

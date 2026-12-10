@@ -1,3 +1,4 @@
+import os
 from datetime import UTC, datetime
 
 from pydantic import Field
@@ -39,3 +40,7 @@ class Metadata(FrozenBaseModel):
     passthrough_reason: PassthroughReason | None = None
     error: str | None = None
     model_info: TTCModelInfo | None = None
+    ttc_version: str | None = Field(default_factory=lambda: os.getenv("TTC_VERSION"))
+    """The TTC release the Lambda image was built from."""
+    git_sha: str | None = Field(default_factory=lambda: os.getenv("GIT_SHA"))
+    """The commit the Lambda image was built from."""

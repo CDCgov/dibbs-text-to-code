@@ -1,3 +1,4 @@
+import os
 from collections.abc import Callable
 from typing import cast
 
@@ -30,7 +31,7 @@ def _load_reranker() -> CrossEncoder | RemoteCrossEncoder:
 
 
 _RERANKER = _load_reranker()
-RERANKER_MODEL_INFO = get_model_info(TTC_RERANKER)
+RERANKER_MODEL_INFO = get_model_info(TTC_RERANKER, os.getenv("RERANKER_MODEL_VERSION"))
 
 
 class ScoredResult(TypedDict):
