@@ -68,7 +68,7 @@ class EICRAugmenter:
             or ""
         )
         self.new_doc_id: str = self._generate_deterministic_id("document")
-        self.new_set_id: str = self._generate_deterministic_id("set")
+        self.new_set_id: str = self._generate_deterministic_id("set", self._set_id_seed())
         self.nonstandard_codes = nonstandard_codes
 
     def augment(self) -> AugmentResult:
@@ -232,12 +232,32 @@ class EICRAugmenter:
             parent_doc_id.set("assigningAuthorityName", "original-document")
         return parent_doc_id
 
-    def _generate_deterministic_id(self, identifier_type: str) -> str:
-        """Generate a stable UUID for augmented eICR identifiers."""
+    def _set_id_seed(self) -> str:
+        """Choose the seed for the augmented setId.
+
+        The seed is the input setId, so every version of the same eICR is augmented into
+        the same new set and the versions stay grouped downstream. Both the root and the
+        extension are used, since many senders share one root across all their documents.
+        An input without a setId falls back to the document seed.
+        """
+        input_set_id = self.original_document_version.set_id
+        if input_set_id is None or not (input_set_id.root or input_set_id.extension):
+            return self.deterministic_id_seed
+        return f"{input_set_id.root or ''}|{input_set_id.extension or ''}"
+
+    def _generate_deterministic_id(self, identifier_type: str, seed: str | None = None) -> str:
+        """Generate a stable UUID for augmented eICR identifiers.
+
+        :param identifier_type: The kind of identifier, which keeps the document and set
+            IDs distinct when they share a seed.
+        :param seed: The value to derive the UUID from. Defaults to the document seed.
+        """
+        if seed is None:
+            seed = self.deterministic_id_seed
         return str(
             uuid5(
                 NAMESPACE_URL,
-                f"{_APPLICATION_CODE_VALUE}:{self.deterministic_id_seed}:{identifier_type}",
+                f"{_APPLICATION_CODE_VALUE}:{seed}:{identifier_type}",
             )
         )
 
