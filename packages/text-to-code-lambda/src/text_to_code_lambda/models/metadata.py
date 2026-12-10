@@ -8,7 +8,7 @@ from shared_models import Code, DataField, FrozenBaseModel, PassthroughReason
 from text_to_code.models.eicr import Candidate
 from text_to_code.models.eicr import Metadata as EICRMetadata
 from text_to_code.models.model_info import TTCModelInfo
-from text_to_code.services.reranker import ScoredResult
+from text_to_code.services.reranker import ScoredResult, SelectionCase
 
 
 class TTCSchematronIssueDetail(FrozenBaseModel):
@@ -28,6 +28,16 @@ class TTCSchematronIssueDetail(FrozenBaseModel):
     reranker_processed_results: list[ScoredResult] | None
     unmatched_reason: str | None
     auto_mapped_value: str | None = None
+    selection_case: SelectionCase | None = None
+    """Which selection case chose `new_translation`.
+
+    Derived from the retriever scores with the current case thresholds, so for a
+    result cache hit it describes how the cached hits would be selected today.
+    """
+    selected_reranker_score: float | None = None
+    """The reranker's score for `new_translation`, if the reranker scored it."""
+    result_cache_hit: bool | None = None
+    """Whether the result came from the result cache. None when there was no candidate."""
 
 
 class Metadata(FrozenBaseModel):
