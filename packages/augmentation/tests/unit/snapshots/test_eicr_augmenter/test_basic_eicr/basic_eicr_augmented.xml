@@ -5,7 +5,7 @@
     <!--DATA AUGMENTATION: new-document-id -->
     <id root="e99f5313-a803-571b-830c-2ced0b33dc10" assigningAuthorityName="text-to-code"/>
     <!--DATA AUGMENTATION: new-document-setId -->
-    <setId root="cf5b6dbd-a0de-5e97-88e7-b2ef154aa8b7"/>
+    <setId root="6f9c3c41-1192-5084-95e2-6125663a9ce3" assigningAuthorityName="text-to-code"/>
     <!--DATA AUGMENTATION: time of data augmentation operation -->
     <effectiveTime value="20260213202757"/>
     <!--DATA AUGMENTATION: new-document-versionNumber -->
@@ -59,7 +59,7 @@
             <!--DATA AUGMENTATION: original-document-id -->
             <id root="c8516bdc-8bb2-40aa-8dae-20a77546488f" assigningAuthorityName="original-document"/>
             <!--DATA AUGMENTATION: input-document-setId -->
-            <setId extension="71b21273-c39e-40f9-a932-11e27ba9126d" root="1.2.840.114350.1.13.380.3.7.1.1"/>
+            <setId extension="71b21273-c39e-40f9-a932-11e27ba9126d" root="1.2.840.114350.1.13.380.3.7.1.1" assigningAuthorityName="original-document"/>
             <!--DATA AUGMENTATION: input-document-versionNumber -->
             <versionNumber value="1"/>
         </parentDocument>

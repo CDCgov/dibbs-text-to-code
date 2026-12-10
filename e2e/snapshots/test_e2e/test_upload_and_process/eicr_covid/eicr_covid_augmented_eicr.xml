@@ -24,7 +24,7 @@
     <confidentialityCode code="N" codeSystem="2.16.840.1.113883.5.25" displayName="Normal"/>
     <languageCode code="en-US"/>
     <!--DATA AUGMENTATION: new-document-setId -->
-    <setId root="2683d208-bbec-5d37-8886-3b46fb5ec908"/>
+    <setId root="5287f1d8-38be-526f-a578-7f788a585c2f" assigningAuthorityName="text-to-code"/>
     <!--DATA AUGMENTATION: new-document-versionNumber -->
     <versionNumber value="1"/>
     <recordTarget>
@@ -673,7 +673,7 @@
                 <!--Globally unique document ID (extension) is scoped by vendor/software-->
             </id>
             <!--DATA AUGMENTATION: input-document-setId -->
-            <setId extension="8d86218e-0fea-11eb-8216-a80388425cfb" root="1.2.840.114350.1.13.380.3.7.1.1"/>
+            <setId extension="8d86218e-0fea-11eb-8216-a80388425cfb" root="1.2.840.114350.1.13.380.3.7.1.1" assigningAuthorityName="original-document"/>
             <!--DATA AUGMENTATION: input-document-versionNumber -->
             <versionNumber value="1"/>
         </parentDocument>
