@@ -46,11 +46,11 @@ class TestEicrUtils:
         )
 
 
-class TestGetDocumentVersion:
+class TestGetDocumentVersionMetadata:
     def test_reads_set_id_version_number_and_effective_time(self):
         root = eicr_utils.parse_document(EICR_OUTPUT)
 
-        assert eicr_utils.get_document_version(root) == eicr_utils.DocumentVersion(
+        assert eicr_utils.get_document_version_metadata(root) == eicr_utils.DocumentVersionMetadata(
             set_id=CdaInstanceIdentifier(
                 root="1.2.840.114350.1.13.380.3.7.1.1",
                 extension="71b21273-c39e-40f9-a932-11e27ba9126d",
@@ -62,18 +62,20 @@ class TestGetDocumentVersion:
     def test_ignores_parent_document_values(self):
         root = eicr_utils.parse_document(RELATED_DOC_ECR)
 
-        document_version = eicr_utils.get_document_version(root)
+        version_metadata = eicr_utils.get_document_version_metadata(root)
 
-        assert document_version.set_id == CdaInstanceIdentifier(
+        assert version_metadata.set_id == CdaInstanceIdentifier(
             root="1.2.840.114350.1.13.380.3.7.1.1",
             extension="71b21273-c39e-40f9-a932-11e27ba9126d",
         )
-        assert document_version.version_number == 2  # noqa: PLR2004
+        assert version_metadata.version_number == 2  # noqa: PLR2004
 
     def test_returns_empty_values_when_header_is_missing(self):
         root = eicr_utils.parse_document('<ClinicalDocument xmlns="urn:hl7-org:v3" />')
 
-        assert eicr_utils.get_document_version(root) == eicr_utils.DocumentVersion()
+        assert (
+            eicr_utils.get_document_version_metadata(root) == eicr_utils.DocumentVersionMetadata()
+        )
 
     def test_treats_null_flavor_set_id_and_non_integer_version_as_missing(self):
         root = eicr_utils.parse_document(
@@ -85,4 +87,6 @@ class TestGetDocumentVersion:
             """
         )
 
-        assert eicr_utils.get_document_version(root) == eicr_utils.DocumentVersion()
+        assert (
+            eicr_utils.get_document_version_metadata(root) == eicr_utils.DocumentVersionMetadata()
+        )

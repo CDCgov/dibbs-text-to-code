@@ -11,7 +11,11 @@ import lambda_handler
 from augmentation.models import Metadata
 from augmentation.models.application import NonstandardCodeInstanceMetadata, TTCAugmenterOutput
 from augmentation.services.eicr_augmenter import EICRAugmenter
-from augmentation.services.eicr_utils import DocumentVersion, get_document_version, parse_document
+from augmentation.services.eicr_utils import (
+    DocumentVersionMetadata,
+    get_document_version_metadata,
+    parse_document,
+)
 from shared_models import CdaInstanceIdentifier, PassthroughReason, TTCAugmenterInput
 from validation import validate_eicr
 
@@ -321,7 +325,7 @@ def _build_original_eicr_output(  # noqa: PLR0913
     if nonstandard_codes is None:
         nonstandard_codes = []
 
-    document_version = _read_document_version(original_eicr)
+    version_metadata = _read_document_version_metadata(original_eicr)
 
     metadata = Metadata(
         original_eicr_id=original_eicr_id,
@@ -329,12 +333,12 @@ def _build_original_eicr_output(  # noqa: PLR0913
         nonstandard_codes=nonstandard_codes,
         error=error,
         passthrough_reason=passthrough_reason,
-        original_set_id=document_version.set_id,
-        original_version_number=document_version.version_number,
-        original_effective_time=document_version.effective_time,
-        augmented_set_id=document_version.set_id,
-        augmented_version_number=document_version.version_number,
-        augmented_effective_time=document_version.effective_time,
+        original_set_id=version_metadata.set_id,
+        original_version_number=version_metadata.version_number,
+        original_effective_time=version_metadata.effective_time,
+        augmented_set_id=version_metadata.set_id,
+        augmented_version_number=version_metadata.version_number,
+        augmented_effective_time=version_metadata.effective_time,
     )
 
     return TTCAugmenterOutput(
@@ -344,7 +348,7 @@ def _build_original_eicr_output(  # noqa: PLR0913
     )
 
 
-def _read_document_version(eicr: str) -> DocumentVersion:
+def _read_document_version_metadata(eicr: str) -> DocumentVersionMetadata:
     """Read the setId, versionNumber, and effectiveTime of an eICR without raising.
 
     The original eICR must still be written when it cannot be parsed, so a failure
@@ -354,13 +358,13 @@ def _read_document_version(eicr: str) -> DocumentVersion:
     :return: The document version header values, empty if the eICR cannot be read.
     """
     try:
-        return get_document_version(parse_document(eicr))
+        return get_document_version_metadata(parse_document(eicr))
     except Exception:
         logger.warning(
             "Unable to read the document version header from the original eICR",
             exc_info=True,
         )
-        return DocumentVersion()
+        return DocumentVersionMetadata()
 
 
 def _build_augmented_eicr_output(

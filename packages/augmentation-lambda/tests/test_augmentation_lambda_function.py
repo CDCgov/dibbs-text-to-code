@@ -601,7 +601,7 @@ class TestHandler:
         assert output.metadata.error is None
         assert output.metadata.passthrough_reason == PassthroughReason.NO_CODE_MATCHES
 
-    def test_build_original_eicr_output_sets_augmented_document_version_to_original(self) -> None:
+    def test_build_original_eicr_output_sets_augmented_version_metadata_to_original(self) -> None:
         original_eicr = """
             <ClinicalDocument xmlns="urn:hl7-org:v3">
                 <id root="test-root" />

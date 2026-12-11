@@ -11,7 +11,7 @@ from augmentation.services.eicr_utils import (
     CDA_NSMAP,
     cda_element,
     cda_xpath,
-    get_document_version,
+    get_document_version_metadata,
     parse_document,
 )
 from shared_models import LOINC_NAME, LOINC_OID, CdaInstanceIdentifier, NonstandardCodeInstance
@@ -61,7 +61,7 @@ class EICRAugmenter:
         )
         # Read before augmenting: building the relatedDocument header moves the original
         # setId and versionNumber elements out of the original tree.
-        self.original_document_version = get_document_version(self._original_element)
+        self.original_version_metadata = get_document_version_metadata(self._original_element)
         self.deterministic_id_seed = (
             deterministic_id_seed
             or self.original_eicr_id.root
@@ -84,7 +84,7 @@ class EICRAugmenter:
         """Apply augmentation to the eICR."""
         self._handle_document_id_header()
         self._handle_related_document_header()
-        augmented_document_version = get_document_version(self._augmented_element)
+        augmented_version_metadata = get_document_version_metadata(self._augmented_element)
         self._augmented_element.append(self._generate_author())
 
         nonstandard_code_metadata: list[NonstandardCodeInstanceMetadata] = []
@@ -113,12 +113,12 @@ class EICRAugmenter:
                 original_eicr_id=self.original_eicr_id,
                 augmented_eicr_id=CdaInstanceIdentifier(root=self.new_doc_id),
                 nonstandard_codes=nonstandard_code_metadata,
-                original_set_id=self.original_document_version.set_id,
-                original_version_number=self.original_document_version.version_number,
-                original_effective_time=self.original_document_version.effective_time,
-                augmented_set_id=augmented_document_version.set_id,
-                augmented_version_number=augmented_document_version.version_number,
-                augmented_effective_time=augmented_document_version.effective_time,
+                original_set_id=self.original_version_metadata.set_id,
+                original_version_number=self.original_version_metadata.version_number,
+                original_effective_time=self.original_version_metadata.effective_time,
+                augmented_set_id=augmented_version_metadata.set_id,
+                augmented_version_number=augmented_version_metadata.version_number,
+                augmented_effective_time=augmented_version_metadata.effective_time,
             ),
         )
 
@@ -255,7 +255,7 @@ class EICRAugmenter:
         extension are used, since many senders share one root across all their documents.
         An input without a setId falls back to the document seed.
         """
-        input_set_id = self.original_document_version.set_id
+        input_set_id = self.original_version_metadata.set_id
         if input_set_id is None or not (input_set_id.root or input_set_id.extension):
             return self.deterministic_id_seed
         return f"{input_set_id.root or ''}|{input_set_id.extension or ''}"

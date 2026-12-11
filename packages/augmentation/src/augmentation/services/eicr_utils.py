@@ -10,7 +10,7 @@ CDA_NSMAP = {"cda": CDA_NS}
 
 
 @dataclass(frozen=True)
-class DocumentVersion:
+class DocumentVersionMetadata:
     """The header values that place an eICR within its set of versions."""
 
     set_id: CdaInstanceIdentifier | None = None
@@ -18,7 +18,7 @@ class DocumentVersion:
     effective_time: str | None = None
 
 
-def get_document_version(root: Element) -> DocumentVersion:
+def get_document_version_metadata(root: Element) -> DocumentVersionMetadata:
     """Read the `setId`, `versionNumber`, and `effectiveTime` of an eICR.
 
     Every value is optional. A missing element, a `setId` with a nullFlavor, or a
@@ -31,7 +31,7 @@ def get_document_version(root: Element) -> DocumentVersion:
     version_number = _first(root, "/ClinicalDocument/versionNumber")
     effective_time = _first(root, "/ClinicalDocument/effectiveTime")
 
-    return DocumentVersion(
+    return DocumentVersionMetadata(
         set_id=(
             CdaInstanceIdentifier(root=set_id.get("root"), extension=set_id.get("extension"))
             if set_id is not None and set_id.get("nullFlavor") is None

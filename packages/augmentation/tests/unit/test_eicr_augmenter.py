@@ -211,7 +211,7 @@ class TestEicrAugmenter:
         assert result.metadata.original_set_id is None
         assert result.metadata.augmented_set_id == CdaInstanceIdentifier(root=augmenter.new_set_id)
 
-    def test_metadata_document_version_matches_augmented_xml(self):
+    def test_version_metadata_matches_augmented_xml(self):
         """Tests the augmented header values in the metadata are the ones written to the eICR."""
         augmenter = EICRAugmenter(BASIC_ECR, [], deterministic_id_seed=TEST_PERSISTENCE_ID)
 
@@ -401,7 +401,7 @@ class TestEicrAugmenter:
             deterministic_id_seed="persistence-2",
         )
 
-        assert second_augmenter.original_document_version.version_number == 2  # noqa: PLR2004
+        assert second_augmenter.original_version_metadata.version_number == 2  # noqa: PLR2004
         assert first_augmenter.new_set_id == second_augmenter.new_set_id
         assert first_augmenter.new_doc_id != second_augmenter.new_doc_id
         assert first_augmenter.new_set_id != ORIGINAL_SET_ID.root
@@ -415,7 +415,7 @@ class TestEicrAugmenter:
             other_extension, [], deterministic_id_seed=TEST_PERSISTENCE_ID
         )
 
-        assert second_augmenter.original_document_version.set_id == CdaInstanceIdentifier(
+        assert second_augmenter.original_version_metadata.set_id == CdaInstanceIdentifier(
             root=ORIGINAL_SET_ID.root, extension="other-extension"
         )
         assert first_augmenter.new_set_id != second_augmenter.new_set_id
