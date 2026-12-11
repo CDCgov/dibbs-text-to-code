@@ -185,6 +185,11 @@ The `ClinicalDocument/id` and `ClinicalDocument/setId` roots are generated deter
 - A seed.
 - The identifier type.
 
+The seeds come from two identifiers:
+
+- **Persistence ID**: the identifier the upstream eCR pipeline gives each eICR it delivers. It is the S3 object key with the pipeline prefix removed (see [`get_persistence_id`](../lambda-handler/README.md#s3-and-event-helpers)). Every object written for that eICR shares it: the original eICR, the TTC output, the augmented eICR, and both metadata files. It identifies one delivered document, not a case, so each version of an eICR arrives with its own persistence ID.
+- **`setId`**: the CDA header identifier (`ClinicalDocument/setId`) that every version of the same document shares. `ClinicalDocument/versionNumber` orders the versions within the set.
+
 The document ID uses the persistence ID as its seed, so it is stable for the same persistence ID and different for every document.
 
 The set ID uses the input eICR's `setId` (root and extension together) as its seed. Every version of the same eICR shares a `setId`, so every version is augmented into the same new set, and the versions stay grouped for anything downstream that matches documents by set. The extension is part of the seed because many senders use one root for all of their documents. If the input eICR has no `setId`, the persistence ID is used instead.
