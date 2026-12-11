@@ -601,6 +601,48 @@ class TestHandler:
         assert output.metadata.error is None
         assert output.metadata.passthrough_reason == PassthroughReason.NO_CODE_MATCHES
 
+    def test_build_original_eicr_output_sets_augmented_version_metadata_to_original(self) -> None:
+        original_eicr = """
+            <ClinicalDocument xmlns="urn:hl7-org:v3">
+                <id root="test-root" />
+                <effectiveTime value="20260101010100-0000" />
+                <setId root="test-set-root" extension="test-set-extension" />
+                <versionNumber value="3" />
+            </ClinicalDocument>
+        """
+
+        output = lambda_function._build_original_eicr_output(
+            persistence_id=TEST_PERSISTENCE_ID,
+            original_eicr_id=EXPECTED_ORIGINAL_EICR_ID,
+            original_eicr=original_eicr,
+            passthrough_reason=PassthroughReason.NO_CODE_MATCHES,
+        )
+
+        expected_set_id = CdaInstanceIdentifier(
+            root="test-set-root", extension="test-set-extension"
+        )
+        assert output.metadata.original_set_id == expected_set_id
+        assert output.metadata.augmented_set_id == expected_set_id
+        assert output.metadata.original_version_number == 3  # noqa: PLR2004
+        assert output.metadata.augmented_version_number == 3  # noqa: PLR2004
+        assert output.metadata.original_effective_time == "20260101010100-0000"
+        assert output.metadata.augmented_effective_time == "20260101010100-0000"
+
+    def test_build_original_eicr_output_when_original_eicr_cannot_be_parsed(self) -> None:
+        output = lambda_function._build_original_eicr_output(
+            persistence_id=TEST_PERSISTENCE_ID,
+            original_eicr_id=EXPECTED_ORIGINAL_EICR_ID,
+            original_eicr="<ClinicalDocument>",
+            passthrough_reason=PassthroughReason.TTC_EXCEPTION,
+        )
+
+        assert output.augmented_eicr == "<ClinicalDocument>"
+        assert output.metadata.original_eicr_id == EXPECTED_ORIGINAL_EICR_ID
+        assert output.metadata.original_set_id is None
+        assert output.metadata.original_version_number is None
+        assert output.metadata.original_effective_time is None
+        assert output.metadata.augmented_set_id is None
+
     def test_handler_source_bucket_routing(
         self,
         example_s3_event_payload,

@@ -12,6 +12,8 @@ class ModelInfo(BaseModel):
     author: str | None
     created_at: datetime | None
     last_modified: datetime | None
+    version: str | None = None
+    """The model release baked into the image, when the build recorded one."""
 
 
 class TTCModelInfo(BaseModel):

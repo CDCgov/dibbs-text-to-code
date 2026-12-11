@@ -179,13 +179,22 @@ The augmented eICR receives:
 - A replacement `ClinicalDocument/versionNumber`.
 - A new data augmentation `templateId`.
 
-The `ClinicalDocument/id` and `ClinicalDocument/setId` roots are generated deterministically from:
+The `ClinicalDocument/id` and `ClinicalDocument/setId` roots are generated deterministically, as version 5 UUIDs, from:
 
 - The application code.
-- The persistence ID.
+- A seed.
 - The identifier type.
 
-The current implementation uses the persistence ID as the deterministic ID seed. This makes augmented document and set identifiers stable for the same persistence ID.
+The seeds come from two identifiers:
+
+- **Persistence ID**: the identifier the upstream eCR pipeline gives each eICR it delivers. It is the S3 object key with the pipeline prefix removed (see [`get_persistence_id`](../lambda-handler/README.md#s3-and-event-helpers)). Every object written for that eICR shares it: the original eICR, the TTC output, the augmented eICR, and both metadata files. It identifies one delivered document, not a case, so each version of an eICR arrives with its own persistence ID.
+- **`setId`**: the CDA header identifier (`ClinicalDocument/setId`) that every version of the same document shares. `ClinicalDocument/versionNumber` orders the versions within the set.
+
+The document ID uses the persistence ID as its seed, so it is stable for the same persistence ID and different for every document.
+
+The set ID uses the input eICR's `setId` (root and extension together) as its seed. Every version of the same eICR shares a `setId`, so every version is augmented into the same new set, and the versions stay grouped for anything downstream that matches documents by set. The extension is part of the seed because many senders use one root for all of their documents. If the input eICR has no `setId`, the persistence ID is used instead.
+
+The new `id` and `setId` both carry `assigningAuthorityName="text-to-code"`.
 
 The replacement `versionNumber` element uses the existing input eICR version value, defaulting to `1` when the input version value is missing.
 
@@ -211,7 +220,9 @@ The `relatedDocument` contains a `parentDocument` with the input eICR's:
 - `setId`
 - `versionNumber`
 
-If the input eICR document ID does not have an `assigningAuthorityName`, augmentation sets it to `original-document` in the parent document reference.
+When the input eICR is the original document from the sender, augmentation sets `assigningAuthorityName="original-document"` on the `id` and `setId` in the parent document reference, replacing any value the sender put there. This is how a consumer finds the original document's identifiers in an augmented eICR.
+
+When the input eICR has already been augmented (it already contains a parent document reference marked `original-document`), the `id` and `setId` are copied as they are, so they keep naming the tool that produced the input.
 
 This preserves the relationship between the augmented eICR and the eICR that was used as input.
 
@@ -305,6 +316,14 @@ The current augmentation metadata shape is:
 {
   "original_eicr_id": "<original eICR id>",
   "augmented_eicr_id": "<augmented eICR id>",
+  "original_set_id": "<original eICR setId>",
+  "original_version_number": "<original eICR versionNumber>",
+  "original_effective_time": "<original eICR effectiveTime>",
+  "augmented_set_id": "<augmented eICR setId>",
+  "augmented_version_number": "<augmented eICR versionNumber>",
+  "augmented_effective_time": "<augmented eICR effectiveTime>",
+  "ttc_version": "<TTC release the image was built from>",
+  "git_sha": "<commit the image was built from>",
   "nonstandard_codes": [
     {
       "schematron_error": "<schematron error>",
@@ -324,6 +343,12 @@ The current augmentation metadata shape is:
 ```
 
 The `new_translation_xpath` is generated after the translation element is inserted into the augmented eICR. It is returned as an absolute local-name XPath to the new `translation` element.
+
+The `original_*` and `augmented_*` header fields record the `setId`, `versionNumber`, and `effectiveTime` of both documents. Every version of the same eICR shares one `setId`, so `original_set_id` is the key to group on when counting cases instead of documents. Augmentation assigns a new `setId` derived from the original one, so augmented versions of the same eICR share an `augmented_set_id`. A version that is passed through keeps the original `setId`, which means a case with both augmented and passed-through versions spans two set IDs. Use this file to map anything keyed on the augmented eICR, such as a Reportability Response, back to the original set.
+
+Both `setId` fields are stored as a root and an extension. The effective times are the raw HL7 timestamps. `original_effective_time` is the sender's value, and `augmented_effective_time` is the time of augmentation in UTC.
+
+When the original eICR is passed through, the `augmented_*` fields equal the `original_*` fields. The header fields are `null` when the eICR does not have the element or cannot be parsed.
 
 The metadata supports traceability between:
 

@@ -35,6 +35,8 @@ from text_to_code.services.query import QueryBuilder
 from text_to_code.services.reranker import (
     RERANKER_MODEL_INFO,
     ScoredResult,
+    SelectionCase,
+    classify_selection_case,
     select_opensearch_candidate,
 )
 from text_to_code.services.result_cache import get_cached_results, put_new_cached_result
@@ -778,10 +780,51 @@ def _resolve_error_work_items(
                 opensearch_retrieved_scores=resolution.opensearch_retrieved_scores,
                 reranker_processed_results=resolution.ranked_results,
                 auto_mapped_value=work.auto_mapped_value,
+                selection_case=_selection_case(resolution),
+                selected_reranker_score=_selected_reranker_score(resolution),
+                result_cache_hit=(
+                    work.cached_result is not None if work.selected_candidate else None
+                ),
             ),
         )
 
     return issue_details, nonstandard_code_replacements
+
+
+def _selection_case(resolution: _CandidateResolution) -> SelectionCase | None:
+    """Determine which selection case chose a resolution's translation.
+
+    :param resolution: The resolved TTC result for one candidate.
+    :return: The selection case, or None when no translation was chosen.
+    """
+    if resolution.new_translation is None or resolution.opensearch_retrieved_scores is None:
+        return None
+
+    retriever_scores = [hit.score for hit in resolution.opensearch_retrieved_scores.hits.hits]
+    if not retriever_scores:
+        return None
+
+    return classify_selection_case(retriever_scores)
+
+
+def _selected_reranker_score(resolution: _CandidateResolution) -> float | None:
+    """Find the reranker's score for a resolution's translation.
+
+    :param resolution: The resolved TTC result for one candidate.
+    :return: The score, or None when no translation was chosen or the reranker
+      did not score it.
+    """
+    if resolution.new_translation is None or not resolution.ranked_results:
+        return None
+
+    return next(
+        (
+            result["score"]
+            for result in resolution.ranked_results
+            if result["code_string"] == resolution.new_translation.display_name
+        ),
+        None,
+    )
 
 
 def _process_record_pipeline(

@@ -19,7 +19,7 @@
     <confidentialityCode code="N" codeSystem="2.16.840.1.113883.5.25"/>
     <languageCode code="en"/>
     <!--DATA AUGMENTATION: new-document-setId -->
-    <setId root="2683d208-bbec-5d37-8886-3b46fb5ec908"/>
+    <setId root="7be9fef3-d72b-563e-9342-eaf04a621d94" assigningAuthorityName="text-to-code"/>
     <!--DATA AUGMENTATION: new-document-versionNumber -->
     <versionNumber value="4"/>
     <recordTarget>
@@ -2212,7 +2212,7 @@ the care of the document. -->
             <!--DATA AUGMENTATION: original-document-id -->
             <id extension="72975" root="2.16.840.1.113883.3.432.0.16.1.100.779.2" assigningAuthorityName="original-document"/>
             <!--DATA AUGMENTATION: input-document-setId -->
-            <setId extension="C0-B20240516115522456" root="2.16.840.1.113883.3.432.0.16.1.100.779.2.10"/>
+            <setId extension="C0-B20240516115522456" root="2.16.840.1.113883.3.432.0.16.1.100.779.2.10" assigningAuthorityName="original-document"/>
             <!--DATA AUGMENTATION: input-document-versionNumber -->
             <versionNumber value="4"/>
         </parentDocument>

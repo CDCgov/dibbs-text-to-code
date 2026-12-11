@@ -11,6 +11,11 @@ import lambda_handler
 from augmentation.models import Metadata
 from augmentation.models.application import NonstandardCodeInstanceMetadata, TTCAugmenterOutput
 from augmentation.services.eicr_augmenter import EICRAugmenter
+from augmentation.services.eicr_utils import (
+    DocumentVersionMetadata,
+    get_document_version_metadata,
+    parse_document,
+)
 from shared_models import CdaInstanceIdentifier, PassthroughReason, TTCAugmenterInput
 from validation import validate_eicr
 
@@ -306,7 +311,8 @@ def _build_original_eicr_output(  # noqa: PLR0913
     This is the only place that intentionally sets augmented_eicr_id to
     original_eicr_id. That assignment is correct only because the XML being
     written as the augmentation-stage output is the original eICR, not a newly
-    augmented document.
+    augmented document. The same holds for the setId, versionNumber, and
+    effectiveTime, which are read from the original eICR on a best-effort basis.
 
     :param persistence_id: The stable pipeline/storage ID used for S3 keys.
     :param original_eicr_id: The CDA document ID from the original eICR.
@@ -319,12 +325,20 @@ def _build_original_eicr_output(  # noqa: PLR0913
     if nonstandard_codes is None:
         nonstandard_codes = []
 
+    version_metadata = _read_document_version_metadata(original_eicr)
+
     metadata = Metadata(
         original_eicr_id=original_eicr_id,
         augmented_eicr_id=original_eicr_id,
         nonstandard_codes=nonstandard_codes,
         error=error,
         passthrough_reason=passthrough_reason,
+        original_set_id=version_metadata.set_id,
+        original_version_number=version_metadata.version_number,
+        original_effective_time=version_metadata.effective_time,
+        augmented_set_id=version_metadata.set_id,
+        augmented_version_number=version_metadata.version_number,
+        augmented_effective_time=version_metadata.effective_time,
     )
 
     return TTCAugmenterOutput(
@@ -332,6 +346,25 @@ def _build_original_eicr_output(  # noqa: PLR0913
         augmented_eicr=original_eicr,
         metadata=metadata,
     )
+
+
+def _read_document_version_metadata(eicr: str) -> DocumentVersionMetadata:
+    """Read the setId, versionNumber, and effectiveTime of an eICR without raising.
+
+    The original eICR must still be written when it cannot be parsed, so a failure
+    here leaves the values empty instead of failing the record.
+
+    :param eicr: The eICR XML string.
+    :return: The document version header values, empty if the eICR cannot be read.
+    """
+    try:
+        return get_document_version_metadata(parse_document(eicr))
+    except Exception:
+        logger.warning(
+            "Unable to read the document version header from the original eICR",
+            exc_info=True,
+        )
+        return DocumentVersionMetadata()
 
 
 def _build_augmented_eicr_output(

@@ -5,7 +5,7 @@ from lambda_handler.models import (
     OpenSearchResult,
     OpenSearchShards,
 )
-from shared_models import DataField
+from shared_models import Code, DataField
 from text_to_code.models import Candidate, LabXPaths
 from text_to_code.models.registry import (
     HIGH_RANK_THRESHOLD,
@@ -828,3 +828,30 @@ class TestCandidateMatching:
                 "Second Place, Above HRT",
             ],
         )
+
+
+class TestSelectionMetadata:
+    def test_selected_reranker_score_is_the_score_of_the_chosen_code(self):
+        resolution = lambda_function._CandidateResolution(
+            new_translation=Code(code="1-1", display_name="Chosen name"),
+            ranked_results=[
+                {"code_string": "Other name", "score": 0.9},
+                {"code_string": "Chosen name", "score": 0.4},
+            ],
+        )
+
+        assert lambda_function._selected_reranker_score(resolution) == 0.4  # noqa: PLR2004
+
+    def test_selected_reranker_score_is_none_when_the_reranker_did_not_score_the_code(self):
+        resolution = lambda_function._CandidateResolution(
+            new_translation=Code(code="1-1", display_name="Chosen name"),
+            ranked_results=[{"code_string": "Other name", "score": 0.9}],
+        )
+
+        assert lambda_function._selected_reranker_score(resolution) is None
+
+    def test_selection_metadata_is_empty_without_a_translation(self):
+        resolution = lambda_function._CandidateResolution(unmatched_message="No candidate found.")
+
+        assert lambda_function._selection_case(resolution) is None
+        assert lambda_function._selected_reranker_score(resolution) is None

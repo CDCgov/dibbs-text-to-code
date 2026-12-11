@@ -571,6 +571,72 @@ class TestBasicEicrProcessor:
         expected = Metadata(eicr_id=None, eicr_vendor="Test eCR Vendor Name")
         assert processor.eicr_metadata == expected
 
+    def test_metadata_reads_document_version_header(self):
+        processor = EicrProcessor(
+            """
+            <ClinicalDocument xmlns="urn:hl7-org:v3">
+                <id root="test-root" />
+                <effectiveTime value="20260101010100-0000" />
+                <setId root="1.2.840.114350.1.13.380.3.7.1.1" extension="test-set-extension" />
+                <versionNumber value="3" />
+                <relatedDocument typeCode="RPLC">
+                    <parentDocument>
+                        <id root="parent-root" />
+                        <setId root="parent-set-root" extension="parent-set-extension" />
+                        <versionNumber value="2" />
+                    </parentDocument>
+                </relatedDocument>
+            </ClinicalDocument>
+            """
+        )
+
+        assert processor.eicr_metadata == Metadata(
+            eicr_id=CdaInstanceIdentifier(root="test-root"),
+            set_id=CdaInstanceIdentifier(
+                root="1.2.840.114350.1.13.380.3.7.1.1", extension="test-set-extension"
+            ),
+            version_number=3,
+            effective_time="20260101010100-0000",
+        )
+
+    def test_metadata_when_document_version_header_is_missing(self):
+        processor = EicrProcessor(
+            """
+            <ClinicalDocument>
+                <id root="test-root" />
+            </ClinicalDocument>
+            """
+        )
+
+        metadata = processor.eicr_metadata
+        assert metadata.set_id is None
+        assert metadata.version_number is None
+        assert metadata.effective_time is None
+
+    def test_metadata_when_set_id_has_null_flavor(self):
+        processor = EicrProcessor(
+            """
+            <ClinicalDocument>
+                <id root="test-root" />
+                <setId nullFlavor="NI" />
+            </ClinicalDocument>
+            """
+        )
+
+        assert processor.eicr_metadata.set_id is None
+
+    def test_metadata_when_version_number_is_not_an_integer(self):
+        processor = EicrProcessor(
+            """
+            <ClinicalDocument>
+                <id root="test-root" />
+                <versionNumber value="one" />
+            </ClinicalDocument>
+            """
+        )
+
+        assert processor.eicr_metadata.version_number is None
+
     def test_metadata_parses_false_displayable(self):
         processor = EicrProcessor(
             """

@@ -166,6 +166,28 @@ This output is used for TTC analysis, debugging, and model evaluation. It includ
 - OpenSearch result metadata
 - reranker result metadata
 - `processed_at`
+- `model_info`
+- `ttc_version` and `git_sha`
+
+`eicr_metadata` identifies the eICR and where it sits among the versions of the same document:
+
+| Field            | Source in the eICR                                           | Notes                                                                                                                            |
+| ---------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `eicr_id`        | `ClinicalDocument/id`                                        | Unique to this document.                                                                                                         |
+| `eicr_vendor`    | `author/assignedAuthor/assignedAuthoringDevice/softwareName` |                                                                                                                                  |
+| `set_id`         | `ClinicalDocument/setId`                                     | Shared by every version of the same eICR. Stored as root and extension, since many senders put the unique part in the extension. |
+| `version_number` | `ClinicalDocument/versionNumber`                             | Orders the versions in a set. `null` when missing or not an integer.                                                             |
+| `effective_time` | `ClinicalDocument/effectiveTime`                             | The raw HL7 timestamp. Precision and time zone vary by sender.                                                                   |
+
+Group on `set_id` (root and extension together) to count cases instead of documents.
+
+Each processed schematron error also records how its code was chosen:
+
+- `selection_case`: which of the four selection cases applied (`perfect_match`, `leader_margin`, `high_rank_rerank`, `pruned_rerank`). It is derived from the retriever scores with the current thresholds, so for a result cache hit it describes how the cached hits would be selected today.
+- `selected_reranker_score`: the reranker's score for the chosen code, when the reranker scored it.
+- `result_cache_hit`: whether the result came from the result cache.
+
+`ttc_version` and `git_sha` are the release and commit the image was built from, and `model_info.*.version` is the model release baked into it. They are set from Docker build arguments and read `unknown` for an image built without them.
 
 ## IAM Requirements
 

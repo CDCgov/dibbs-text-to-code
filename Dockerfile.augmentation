@@ -81,4 +81,11 @@ COPY README.md ${LAMBDA_TASK_ROOT}/README.md
 
 ENV PYTHONPATH="${LAMBDA_TASK_ROOT}/src/augmentation_lambda"
 
+# Build provenance, recorded in the augmentation metadata output. Declared last so
+# that a new commit only rebuilds these layers.
+ARG TTC_VERSION=unknown
+ARG GIT_SHA=unknown
+ENV TTC_VERSION=${TTC_VERSION}
+ENV GIT_SHA=${GIT_SHA}
+
 CMD [ "augmentation_lambda.lambda_function.handler" ]

@@ -16,7 +16,7 @@
     <confidentialityCode code="N" codeSystem="2.16.840.1.113883.1.11.16926" codeSystemName="ConfidentialityCode" displayName="Normal"/>
     <languageCode code="en-US"/>
     <!--DATA AUGMENTATION: new-document-setId -->
-    <setId root="2683d208-bbec-5d37-8886-3b46fb5ec908"/>
+    <setId root="2683d208-bbec-5d37-8886-3b46fb5ec908" assigningAuthorityName="text-to-code"/>
     <!--DATA AUGMENTATION: new-document-versionNumber -->
     <versionNumber value="1"/>
     <recordTarget>

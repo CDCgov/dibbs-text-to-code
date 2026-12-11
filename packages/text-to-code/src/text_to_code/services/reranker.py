@@ -1,4 +1,6 @@
+import os
 from collections.abc import Callable
+from enum import StrEnum
 from typing import cast
 
 import numpy as np
@@ -30,7 +32,7 @@ def _load_reranker() -> CrossEncoder | RemoteCrossEncoder:
 
 
 _RERANKER = _load_reranker()
-RERANKER_MODEL_INFO = get_model_info(TTC_RERANKER)
+RERANKER_MODEL_INFO = get_model_info(TTC_RERANKER, os.getenv("RERANKER_MODEL_VERSION"))
 
 
 class ScoredResult(TypedDict):
@@ -56,6 +58,58 @@ class RankResult(TypedDict):
     text: str
 
 
+class SelectionCase(StrEnum):
+    """Which of the four selection cases chose the standardization for an input."""
+
+    PERFECT_MATCH = "perfect_match"
+    """Case 1: the top hit has a perfect retriever score and is used directly."""
+    LEADER_MARGIN = "leader_margin"
+    """Case 2: the top hit leads the runner-up by enough to be used directly."""
+    HIGH_RANK_RERANK = "high_rank_rerank"
+    """Case 3: the reranker chose among the hits above the high-rank threshold."""
+    PRUNED_RERANK = "pruned_rerank"
+    """Case 4: the reranker chose among the hits that survived margin pruning."""
+
+
+def classify_selection_case(retriever_scores: list[float]) -> SelectionCase:
+    """Determine which selection case applies to a list of retriever scores.
+
+    This is the single definition of the case boundaries. `select_opensearch_candidate`
+    uses it to pick a standardization, and the TTC metadata records its result.
+
+    :param retriever_scores: The OpenSearch hit scores, sorted in descending order.
+      Must not be empty.
+    :returns: The selection case for the scores.
+    """
+    # Case 1: We have a leading perfect score in the OpenSearch hits, which
+    # means the top candidate is a verbatim LOINC code string (either directly
+    # entered, or found via auto-map). In either case, no need to rerank.
+    if retriever_scores[0] >= 1.0:
+        return SelectionCase.PERFECT_MATCH
+
+    # Case 2: The highest scoring search result exceeds the "leader margin,"
+    # meaning the sum of its similarity score _plus_ the margin by which it
+    # exceeds the second highest scoring result is greater than the threshold
+    # required for auto-classification. As above, we will just use the result.
+    if (
+        len(retriever_scores) > 1
+        and 2.0 * retriever_scores[0] - retriever_scores[1] >= LEADER_MARGIN
+    ):
+        return SelectionCase.LEADER_MARGIN
+
+    # Case 3: We have enough candidates with high retriever scores to perform
+    # high-threshold reranking, which performs reranking only on those
+    # candidates who pass the "high-rank" threshold.
+    high_rank_count = sum(score >= HIGH_RANK_THRESHOLD for score in retriever_scores)
+    if high_rank_count >= MINIMUM_HITS_TO_HIGH_RANK:
+        return SelectionCase.HIGH_RANK_RERANK
+
+    # Case 4 (Default): In the absence of a perfect match, a leader candidate,
+    # or high-rank thresholding, we'll perform normal reranking using
+    # adaptive margin pruning.
+    return SelectionCase.PRUNED_RERANK
+
+
 def select_opensearch_candidate(
     nonstandard_in: str, results_list: list[OpenSearchHit]
 ) -> tuple[OpenSearchHit | None, list[ScoredResult]]:
@@ -79,46 +133,28 @@ def select_opensearch_candidate(
       by the Reranker, as well as the fully-scored list of candidates that underwent
       reranking.
     """
-    high_rank_results = [hit for hit in results_list if hit.score >= HIGH_RANK_THRESHOLD]
     retrieved_loinc_names = [hit.source.description for hit in results_list]
     retriever_scores = [hit.score for hit in results_list]
+    selection_case = classify_selection_case(retriever_scores)
 
     selected_result = None
     use_reranker_result = True
     prune_before_ranking = True
 
-    # Case 1: We have a leading perfect score in the OpenSearch hits, which
-    # means the top candidate is a verbatim LOINC code string (either directly
-    # entered, or found via auto-map). In either case, no need to rerank.
-    # Ignore the ruff rule here because explicitly spelling out these cases
-    # improves logic readability.
-    if retriever_scores[0] >= 1.0:  # noqa: SIM114
+    # Cases 1 and 2: the top hit is used as is, so the reranker's choice is ignored.
+    if selection_case in (SelectionCase.PERFECT_MATCH, SelectionCase.LEADER_MARGIN):
         use_reranker_result = False
         selected_result = results_list[0]
 
-    # Case 2: The highest scoring search result exceeds the "leader margin,"
-    # meaning the sum of its similarity score _plus_ the margin by which it
-    # exceeds the second highest scoring result is greater than the threshold
-    # required for auto-classification. As above, we will just use the result.
-    elif (
-        len(retriever_scores) > 1
-        and 2.0 * retriever_scores[0] - retriever_scores[1] >= LEADER_MARGIN
-    ):
-        use_reranker_result = False
-        selected_result = results_list[0]
-
-    # Case 3: We have enough candidates with high retriever scores to perform
-    # high-threshold reranking, which performs reranking only on those
-    # candidates who pass the "high-rank" threshold. Note that in this case,
-    # we do not perform additional margin-based pruning.
-    elif len(high_rank_results) >= MINIMUM_HITS_TO_HIGH_RANK:
+    # Case 3: rerank only the hits that pass the "high-rank" threshold. Note that
+    # in this case, we do not perform additional margin-based pruning.
+    elif selection_case is SelectionCase.HIGH_RANK_RERANK:
+        high_rank_results = [hit for hit in results_list if hit.score >= HIGH_RANK_THRESHOLD]
         retrieved_loinc_names = [hit.source.description for hit in high_rank_results]
         retriever_scores = [hit.score for hit in high_rank_results]
         prune_before_ranking = False
 
-    # Case 4 (Default): In the absence of a perfect match, a leader candidate,
-    # or high-rank thresholding, we'll perform normal reranking using
-    # adaptive margin pruning.
+    # Case 4 (Default): rerank all hits using adaptive margin pruning.
     ranked_results = rerank(
         nonstandard_in,
         retriever_scores,

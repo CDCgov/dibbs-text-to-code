@@ -9,6 +9,7 @@ from pytest_snapshot.plugin import Snapshot
 
 from augmentation.models import Metadata, NonstandardCodeInstanceMetadata
 from augmentation.services.eicr_augmenter import EICRAugmenter
+from augmentation.services.eicr_utils import CDA_NSMAP
 from shared_models import CdaInstanceIdentifier, Code, DataField, NonstandardCodeInstance
 
 EXAMPLE_EICRS_DIRECTORY = Path(__file__).parent.parent / "assets"
@@ -17,6 +18,12 @@ TEST_PERSISTENCE_ID = os.environ["TEST_PERSISTENCE_ID"]
 ORIGINAL_EICR_ID = CdaInstanceIdentifier(
     root="c8516bdc-8bb2-40aa-8dae-20a77546488f", extension=None
 )
+ORIGINAL_SET_ID = CdaInstanceIdentifier(
+    root="1.2.840.114350.1.13.380.3.7.1.1", extension="71b21273-c39e-40f9-a932-11e27ba9126d"
+)
+ORIGINAL_EFFECTIVE_TIME = "20200505150045-0400"
+# The frozen test clock (2026-02-13 15:27:57 America/New_York) in UTC.
+AUGMENTED_EFFECTIVE_TIME = "20260213202757"
 
 eicr_path = EXAMPLE_EICRS_DIRECTORY / "basic_test_eicr.xml"
 with eicr_path.open() as f:
@@ -129,6 +136,12 @@ class TestEicrAugmenter:
                     new_translation_xpath="/ClinicalDocument/component/structuredBody/component/section/entry/component/observation/code/translation",
                 )
             ],
+            original_set_id=ORIGINAL_SET_ID,
+            original_version_number=1,
+            original_effective_time=ORIGINAL_EFFECTIVE_TIME,
+            augmented_set_id=CdaInstanceIdentifier(root=augmenter.new_set_id),
+            augmented_version_number=1,
+            augmented_effective_time=AUGMENTED_EFFECTIVE_TIME,
         )
 
     def test_eicr_related_doc(self, snapshot: Snapshot):
@@ -167,6 +180,12 @@ class TestEicrAugmenter:
                     new_translation_xpath="/ClinicalDocument/component/structuredBody/component/section/entry/component/observation/code/translation",
                 )
             ],
+            original_set_id=ORIGINAL_SET_ID,
+            original_version_number=2,
+            original_effective_time=ORIGINAL_EFFECTIVE_TIME,
+            augmented_set_id=CdaInstanceIdentifier(root=augmenter.new_set_id),
+            augmented_version_number=2,
+            augmented_effective_time=AUGMENTED_EFFECTIVE_TIME,
         )
 
     def test_adds_set_id_when_missing(self):
@@ -189,6 +208,39 @@ class TestEicrAugmenter:
         ]
 
         assert set_ids[0].get("root") == augmenter.new_set_id
+        assert result.metadata.original_set_id is None
+        assert result.metadata.augmented_set_id == CdaInstanceIdentifier(root=augmenter.new_set_id)
+
+    def test_version_metadata_matches_augmented_xml(self):
+        """Tests the augmented header values in the metadata are the ones written to the eICR."""
+        augmenter = EICRAugmenter(BASIC_ECR, [], deterministic_id_seed=TEST_PERSISTENCE_ID)
+
+        result = augmenter.augment()
+
+        root = etree.fromstring(result.augmented_xml.encode("utf-8"))
+        header = {
+            etree.QName(element).localname: element
+            for element in root
+            if isinstance(element.tag, str)
+        }
+
+        assert result.metadata.augmented_set_id == CdaInstanceIdentifier(
+            root=header["setId"].get("root")
+        )
+        assert str(result.metadata.augmented_version_number) == header["versionNumber"].get("value")
+        assert result.metadata.augmented_effective_time == header["effectiveTime"].get("value")
+        assert result.metadata.original_set_id == ORIGINAL_SET_ID
+        assert result.metadata.original_set_id != result.metadata.augmented_set_id
+
+    def test_metadata_records_build_provenance(self, monkeypatch: pytest.MonkeyPatch):
+        """Tests the metadata records the release and commit baked into the image."""
+        monkeypatch.setenv("TTC_VERSION", "9.9.9")
+        monkeypatch.setenv("GIT_SHA", "test-sha")
+
+        result = EICRAugmenter(BASIC_ECR, []).augment()
+
+        assert result.metadata.ttc_version == "9.9.9"
+        assert result.metadata.git_sha == "test-sha"
 
     def test_adds_version_number_when_missing(self):
         """Tests augmenter adds versionNumber when the original eICR does not have one."""
@@ -327,10 +379,49 @@ class TestEicrAugmenter:
         )
 
         assert augmenter.new_doc_id == "d44dc1c6-8a0c-5236-906e-12f6475589ec"
+
+    def test_seeds_set_id_from_document_seed_when_input_has_no_set_id(self):
+        """Tests the augmented setId falls back to the supplied seed without an input setId."""
+        eicr_without_set_id = _remove_first_element_by_local_name(BASIC_ECR, "setId")
+
+        augmenter = EICRAugmenter(
+            eicr_without_set_id,
+            [],
+            deterministic_id_seed=TEST_PERSISTENCE_ID,
+        )
+
         assert augmenter.new_set_id == "2683d208-bbec-5d37-8886-3b46fb5ec908"
 
-    def test_generates_same_augmented_ids_for_same_seed_when_documents_are_different(self):
-        """Tests deterministic augmented identifiers use supplied seed values when present."""
+    def test_versions_of_the_same_eicr_share_an_augmented_set_id(self):
+        """Tests documents with the same input setId are augmented into the same set."""
+        first_augmenter = EICRAugmenter(BASIC_ECR, [], deterministic_id_seed="persistence-1")
+        second_augmenter = EICRAugmenter(
+            BASIC_ECR.replace('<versionNumber value="1" />', '<versionNumber value="2" />', 1),
+            [],
+            deterministic_id_seed="persistence-2",
+        )
+
+        assert second_augmenter.original_version_metadata.version_number == 2  # noqa: PLR2004
+        assert first_augmenter.new_set_id == second_augmenter.new_set_id
+        assert first_augmenter.new_doc_id != second_augmenter.new_doc_id
+        assert first_augmenter.new_set_id != ORIGINAL_SET_ID.root
+
+    def test_set_ids_that_differ_only_by_extension_get_different_augmented_set_ids(self):
+        """Tests the setId extension is part of the seed, since senders often share a root."""
+        other_extension = BASIC_ECR.replace(ORIGINAL_SET_ID.extension or "", "other-extension", 1)
+
+        first_augmenter = EICRAugmenter(BASIC_ECR, [], deterministic_id_seed=TEST_PERSISTENCE_ID)
+        second_augmenter = EICRAugmenter(
+            other_extension, [], deterministic_id_seed=TEST_PERSISTENCE_ID
+        )
+
+        assert second_augmenter.original_version_metadata.set_id == CdaInstanceIdentifier(
+            root=ORIGINAL_SET_ID.root, extension="other-extension"
+        )
+        assert first_augmenter.new_set_id != second_augmenter.new_set_id
+
+    def test_generates_same_document_id_for_same_seed_when_documents_are_different(self):
+        """Tests the augmented document ID depends only on the supplied seed."""
         first_augmenter = EICRAugmenter(
             BASIC_ECR,
             [],
@@ -343,7 +434,8 @@ class TestEicrAugmenter:
         )
 
         assert first_augmenter.new_doc_id == second_augmenter.new_doc_id
-        assert first_augmenter.new_set_id == second_augmenter.new_set_id
+        # The set ID follows each document's own setId, not the shared seed.
+        assert first_augmenter.new_set_id != second_augmenter.new_set_id
 
     def test_get_old_document_id_sets_assigning_authority_name_when_missing(self):
         """Tests old document id gets assigningAuthorityName when missing."""
@@ -352,3 +444,48 @@ class TestEicrAugmenter:
         parent_doc_id = augmenter._get_old_document_id()
 
         assert parent_doc_id.get("assigningAuthorityName") == "original-document"
+
+    def test_new_set_id_names_text_to_code_as_its_source(self):
+        """Tests the augmented setId carries the assigningAuthorityName of this tool."""
+        result = EICRAugmenter(BASIC_ECR, []).augment()
+
+        root = etree.fromstring(result.augmented_xml.encode("utf-8"))
+        set_id = root.xpath("/cda:ClinicalDocument/cda:setId", namespaces=CDA_NSMAP)[0]
+
+        assert set_id.get("assigningAuthorityName") == "text-to-code"
+
+    def test_parent_document_of_an_original_eicr_is_marked_original_document(self):
+        """Tests a sender's own assigningAuthorityName does not hide the original document."""
+        eicr_with_sender_names = BASIC_ECR.replace(
+            'assigningAuthorityName="original-document"', 'assigningAuthorityName="EPC"', 1
+        ).replace("<setId ", '<setId assigningAuthorityName="EPC" ', 1)
+
+        result = EICRAugmenter(eicr_with_sender_names, []).augment()
+
+        root = etree.fromstring(result.augmented_xml.encode("utf-8"))
+        parent = "/cda:ClinicalDocument/cda:relatedDocument/cda:parentDocument"
+        parent_id = root.xpath(f"{parent}/cda:id", namespaces=CDA_NSMAP)[0]
+        parent_set_id = root.xpath(f"{parent}/cda:setId", namespaces=CDA_NSMAP)[0]
+
+        assert parent_id.get("assigningAuthorityName") == "original-document"
+        assert parent_set_id.get("assigningAuthorityName") == "original-document"
+        assert parent_set_id.get("root") == ORIGINAL_SET_ID.root
+        assert parent_set_id.get("extension") == ORIGINAL_SET_ID.extension
+
+    def test_parent_document_of_an_augmented_eicr_keeps_its_source(self):
+        """Tests an already augmented input is not relabeled as the original document."""
+        result = EICRAugmenter(BASIC_ECR_RELATED_DOC, []).augment()
+
+        root = etree.fromstring(result.augmented_xml.encode("utf-8"))
+        parent_ids = root.xpath(
+            "/cda:ClinicalDocument/cda:relatedDocument/cda:parentDocument/cda:id",
+            namespaces=CDA_NSMAP,
+        )
+        sources = [parent_id.get("assigningAuthorityName") for parent_id in parent_ids]
+        new_parent_set_id = root.xpath(
+            "/cda:ClinicalDocument/cda:relatedDocument[last()]/cda:parentDocument/cda:setId",
+            namespaces=CDA_NSMAP,
+        )[0]
+
+        assert sources == ["original-document", "text-to-code"]
+        assert new_parent_set_id.get("assigningAuthorityName") is None

@@ -1,4 +1,5 @@
 import logging
+import os
 
 import numpy as np
 from sentence_transformers import SentenceTransformer
@@ -19,7 +20,7 @@ def _load_retriever() -> SentenceTransformer | RemoteSentenceTransformer:
 
 
 _RETRIEVER = _load_retriever()
-RETRIEVER_MODEL_INFO = get_model_info(TTC_RETRIEVER)
+RETRIEVER_MODEL_INFO = get_model_info(TTC_RETRIEVER, os.getenv("RETRIEVER_MODEL_VERSION"))
 
 
 def embed(text: str) -> np.ndarray:

@@ -295,25 +295,52 @@ class EicrProcessor:
 
     @property
     def eicr_metadata(self) -> Metadata:
-        """Get the eICR ID from the XML."""
-        id_element = self._xml_root.find(".//id")
-        if id_element is None or id_element.get("nullFlavor") is not None:
+        """Get the eICR ID, vendor, and document version header values from the XML."""
+        instance_identifier = _to_instance_identifier(self._xml_root.find(".//id"))
+        if instance_identifier is None:
             logger.warning("No ID element found in eICR XML.")
-            instance_identifier = None
-        else:
-            instance_identifier = CdaInstanceIdentifier(
-                root=id_element.get("root"),
-                extension=id_element.get("extension"),
-                assigning_authority_name=id_element.get("assigningAuthorityName"),
-                displayable=_to_bool(id_element.get("displayable")),
-                null_flavor=id_element.get("nullFlavor"),
-            )
         vendor = self._xml_root.find(
             ".//author/assignedAuthor/assignedAuthoringDevice/softwareName"
         )
+        # The header values below are direct children of ClinicalDocument. A descendant
+        # search would also match the copies inside relatedDocument/parentDocument.
+        version_number = self._xml_root.find("versionNumber")
+        effective_time = self._xml_root.find("effectiveTime")
         return Metadata(
-            eicr_id=instance_identifier, eicr_vendor=vendor.text if vendor is not None else None
+            eicr_id=instance_identifier,
+            eicr_vendor=vendor.text if vendor is not None else None,
+            set_id=_to_instance_identifier(self._xml_root.find("setId")),
+            version_number=_to_int(
+                version_number.get("value") if version_number is not None else None
+            ),
+            effective_time=effective_time.get("value") if effective_time is not None else None,
         )
+
+
+def _to_instance_identifier(element: Element | None) -> CdaInstanceIdentifier | None:
+    """Build a CDA instance identifier from an `id` or `setId` element.
+
+    :param element: The element to read, if it was found.
+    :returns: The identifier, or None when the element is missing or has a nullFlavor.
+    """
+    if element is None or element.get("nullFlavor") is not None:
+        return None
+    return CdaInstanceIdentifier(
+        root=element.get("root"),
+        extension=element.get("extension"),
+        assigning_authority_name=element.get("assigningAuthorityName"),
+        displayable=_to_bool(element.get("displayable")),
+        null_flavor=element.get("nullFlavor"),
+    )
+
+
+def _to_int(value: str | None) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
 
 
 def _to_bool(value: str | None) -> bool | None:

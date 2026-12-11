@@ -1,4 +1,5 @@
 {
+  "augmented_effective_time": "20200505150045-0400",
   "augmented_eicr_id": {
     "assigning_authority_name": null,
     "displayable": null,
@@ -6,8 +7,18 @@
     "null_flavor": null,
     "root": "c8516bdc-8bb2-40aa-8dae-20a77546488f"
   },
+  "augmented_set_id": {
+    "assigning_authority_name": null,
+    "displayable": null,
+    "extension": "71b21273-c39e-40f9-a932-11e27ba9126d",
+    "null_flavor": null,
+    "root": "1.2.840.114350.1.13.380.3.7.1.1"
+  },
+  "augmented_version_number": 1,
   "error": null,
+  "git_sha": null,
   "nonstandard_codes": [],
+  "original_effective_time": "20200505150045-0400",
   "original_eicr_id": {
     "assigning_authority_name": null,
     "displayable": null,
@@ -15,5 +26,14 @@
     "null_flavor": null,
     "root": "c8516bdc-8bb2-40aa-8dae-20a77546488f"
   },
-  "passthrough_reason": "no_code_matches"
+  "original_set_id": {
+    "assigning_authority_name": null,
+    "displayable": null,
+    "extension": "71b21273-c39e-40f9-a932-11e27ba9126d",
+    "null_flavor": null,
+    "root": "1.2.840.114350.1.13.380.3.7.1.1"
+  },
+  "original_version_number": 1,
+  "passthrough_reason": "no_code_matches",
+  "ttc_version": null
 }

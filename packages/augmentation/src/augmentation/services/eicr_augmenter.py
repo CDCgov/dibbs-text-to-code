@@ -7,7 +7,13 @@ from lxml import etree
 from lxml.etree import Element
 
 from augmentation.models import Metadata, NonstandardCodeInstanceMetadata
-from augmentation.services.eicr_utils import CDA_NSMAP, cda_element, cda_xpath, parse_document
+from augmentation.services.eicr_utils import (
+    CDA_NSMAP,
+    cda_element,
+    cda_xpath,
+    get_document_version_metadata,
+    parse_document,
+)
 from shared_models import LOINC_NAME, LOINC_OID, CdaInstanceIdentifier, NonstandardCodeInstance
 
 _AUTHOR_FUNCTION_CODE: str = "code-text-to-code"
@@ -15,6 +21,7 @@ _AUTHOR_FUNCTION_CODE_SYSTEM: str = "2.16.840.1.113883.10.20.15.2.7.1"
 _AUTHOR_FUNCTION_CODE_SYSTEM_NAME: str = "eCRDataAugmentation"
 _APPLICATION_CODE_VALUE: str = "text-to-code"
 _APPLICATION_CODE_DISPLAY: str = "Text-to-Code"
+_ORIGINAL_DOCUMENT_SOURCE: str = "original-document"
 
 
 @dataclass(frozen=True)
@@ -52,20 +59,32 @@ class EICRAugmenter:
                 "/ClinicalDocument/id/@extension"
             ),
         )
+        # Read before augmenting: building the relatedDocument header moves the original
+        # setId and versionNumber elements out of the original tree.
+        self.original_version_metadata = get_document_version_metadata(self._original_element)
         self.deterministic_id_seed = (
             deterministic_id_seed
             or self.original_eicr_id.root
             or self.original_eicr_id.extension
             or ""
         )
+        # An input that already references an original document has been augmented before.
+        self._input_is_original_document = not self._original_element.xpath(
+            cda_xpath(
+                "/ClinicalDocument/relatedDocument/parentDocument"
+                f"/id[@assigningAuthorityName='{_ORIGINAL_DOCUMENT_SOURCE}']"
+            ),
+            namespaces=CDA_NSMAP,
+        )
         self.new_doc_id: str = self._generate_deterministic_id("document")
-        self.new_set_id: str = self._generate_deterministic_id("set")
+        self.new_set_id: str = self._generate_deterministic_id("set", self._set_id_seed())
         self.nonstandard_codes = nonstandard_codes
 
     def augment(self) -> AugmentResult:
         """Apply augmentation to the eICR."""
         self._handle_document_id_header()
         self._handle_related_document_header()
+        augmented_version_metadata = get_document_version_metadata(self._augmented_element)
         self._augmented_element.append(self._generate_author())
 
         nonstandard_code_metadata: list[NonstandardCodeInstanceMetadata] = []
@@ -94,6 +113,12 @@ class EICRAugmenter:
                 original_eicr_id=self.original_eicr_id,
                 augmented_eicr_id=CdaInstanceIdentifier(root=self.new_doc_id),
                 nonstandard_codes=nonstandard_code_metadata,
+                original_set_id=self.original_version_metadata.set_id,
+                original_version_number=self.original_version_metadata.version_number,
+                original_effective_time=self.original_version_metadata.effective_time,
+                augmented_set_id=augmented_version_metadata.set_id,
+                augmented_version_number=augmented_version_metadata.version_number,
+                augmented_effective_time=augmented_version_metadata.effective_time,
             ),
         )
 
@@ -154,7 +179,7 @@ class EICRAugmenter:
         self._add_previous_element_comment(
             "ClinicalDocument/id of the document to replace ", parent_doc_id
         )
-        if parent_doc_id.get("assigningAuthorityName") == "original-document":
+        if parent_doc_id.get("assigningAuthorityName") == _ORIGINAL_DOCUMENT_SOURCE:
             self._add_previous_element_comment("original-document-id ", parent_doc_id)
         else:
             self._add_previous_element_comment("input-document-id ", parent_doc_id)
@@ -162,6 +187,8 @@ class EICRAugmenter:
             self._original_element, "/ClinicalDocument/setId"
         )
         if parent_set_id is not None:
+            if self._input_is_original_document:
+                parent_set_id.set("assigningAuthorityName", _ORIGINAL_DOCUMENT_SOURCE)
             parent_doc.append(parent_set_id)
             self._add_previous_element_comment("input-document-setId ", parent_set_id)
 
@@ -212,16 +239,40 @@ class EICRAugmenter:
         parent_doc_id = self._get_required_element_by_xpath(
             self._original_element, "/ClinicalDocument/id"
         )
-        if parent_doc_id.get("assigningAuthorityName") is None:
-            parent_doc_id.set("assigningAuthorityName", "original-document")
+        # Senders may set their own assigningAuthorityName on the original document. It
+        # is replaced, because the parent document reference is how consumers find the
+        # original document. An already augmented input keeps the name of the tool
+        # that produced it.
+        if self._input_is_original_document:
+            parent_doc_id.set("assigningAuthorityName", _ORIGINAL_DOCUMENT_SOURCE)
         return parent_doc_id
 
-    def _generate_deterministic_id(self, identifier_type: str) -> str:
-        """Generate a stable UUID for augmented eICR identifiers."""
+    def _set_id_seed(self) -> str:
+        """Choose the seed for the augmented setId.
+
+        The seed is the input setId, so every version of the same eICR is augmented into
+        the same new set and the versions stay grouped downstream. Both the root and the
+        extension are used, since many senders share one root across all their documents.
+        An input without a setId falls back to the document seed.
+        """
+        input_set_id = self.original_version_metadata.set_id
+        if input_set_id is None or not (input_set_id.root or input_set_id.extension):
+            return self.deterministic_id_seed
+        return f"{input_set_id.root or ''}|{input_set_id.extension or ''}"
+
+    def _generate_deterministic_id(self, identifier_type: str, seed: str | None = None) -> str:
+        """Generate a stable UUID for augmented eICR identifiers.
+
+        :param identifier_type: The kind of identifier, which keeps the document and set
+            IDs distinct when they share a seed.
+        :param seed: The value to derive the UUID from. Defaults to the document seed.
+        """
+        if seed is None:
+            seed = self.deterministic_id_seed
         return str(
             uuid5(
                 NAMESPACE_URL,
-                f"{_APPLICATION_CODE_VALUE}:{self.deterministic_id_seed}:{identifier_type}",
+                f"{_APPLICATION_CODE_VALUE}:{seed}:{identifier_type}",
             )
         )
 
@@ -246,6 +297,7 @@ class EICRAugmenter:
         """Generate a new setId element for the augmented eICR document."""
         set_id_tag = cda_element("setId")
         set_id_tag.set("root", self.new_set_id)
+        set_id_tag.set("assigningAuthorityName", _APPLICATION_CODE_VALUE)
         return set_id_tag
 
     def _get_new_effective_time(self) -> Element:

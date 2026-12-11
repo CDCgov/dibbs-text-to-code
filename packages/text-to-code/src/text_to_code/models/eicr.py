@@ -27,6 +27,12 @@ class Metadata(FrozenBaseModel):
 
     eicr_id: CdaInstanceIdentifier | None
     eicr_vendor: str | None = None
+    set_id: CdaInstanceIdentifier | None = None
+    """The `ClinicalDocument/setId`, shared by every version of the same eICR."""
+    version_number: int | None = None
+    """The `ClinicalDocument/versionNumber`, which orders the versions in a set."""
+    effective_time: str | None = None
+    """The raw `ClinicalDocument/effectiveTime` value. Precision varies by sender."""
 
 
 @dataclass(frozen=True)

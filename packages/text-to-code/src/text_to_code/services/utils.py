@@ -39,7 +39,7 @@ def compute_cache_key(*text: str) -> str:
     return sha256((" | ".join(x.strip().lower() for x in text)).encode("utf-8")).hexdigest()
 
 
-def get_model_info(model: str) -> ModelInfo:
+def get_model_info(model: str, version: str | None = None) -> ModelInfo:
     """Returns the model info for a given model.
 
     Models baked into the container image are referenced by a local filesystem
@@ -50,18 +50,24 @@ def get_model_info(model: str) -> ModelInfo:
     is a reachable repo id.
 
     :param model: The Hugging Face repo id or local filesystem path of the model.
+    :param version: The model release recorded at image build time, if known. A local
+        path or URI does not identify the release on its own.
     :returns: The model info for the specified model.
     """
     # Models baked into the image load from a local path, which is not a valid
     # Hub repo id and cannot be looked up (the prod VPC has no internet access).
     if os.path.isdir(model):
         logger.info("Model '%s' is a local path; skipping Hugging Face Hub lookup.", model)
-        return ModelInfo(id=model, author=None, created_at=None, last_modified=None)
+        return ModelInfo(
+            id=model, author=None, created_at=None, last_modified=None, version=version
+        )
 
     # Models served by the inference service are identified by their S3 URI.
     if "://" in model:
         logger.info("Model '%s' is a URI; skipping Hugging Face Hub lookup.", model)
-        return ModelInfo(id=model, author=None, created_at=None, last_modified=None)
+        return ModelInfo(
+            id=model, author=None, created_at=None, last_modified=None, version=version
+        )
 
     try:
         full_info = model_info(model)
@@ -74,13 +80,16 @@ def get_model_info(model: str) -> ModelInfo:
         logger.warning(
             "Model '%s' is not a valid Hugging Face repo id; skipping Hub lookup.", model
         )
-        return ModelInfo(id=model, author=None, created_at=None, last_modified=None)
+        return ModelInfo(
+            id=model, author=None, created_at=None, last_modified=None, version=version
+        )
 
     info = ModelInfo(
         id=full_info.id,
         author=full_info.author,
         created_at=full_info.created_at,
         last_modified=full_info.last_modified,
+        version=version,
     )
 
     return info
