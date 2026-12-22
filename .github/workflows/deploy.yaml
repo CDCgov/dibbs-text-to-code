@@ -49,7 +49,7 @@ jobs:
           terraform_wrapper: false
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.TERRAFORM_ROLE_ARN }}
           role-session-name: githubDeploymentWorkflow
@@ -75,7 +75,7 @@ jobs:
       - name: Login to Amazon ECR
         if: ${{ inputs.apply && !inputs.destroy || (github.event_name == 'push' && github.ref_name == 'main') }}
         id: ecr-login
-        uses: aws-actions/amazon-ecr-login@v2.2.0
+        uses: aws-actions/amazon-ecr-login@v2.2.1
 
       - name: Get ECR repository URLs
         if: ${{ inputs.apply && !inputs.destroy || (github.event_name == 'push' && github.ref_name == 'main') }}

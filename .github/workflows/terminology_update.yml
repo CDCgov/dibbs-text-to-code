@@ -34,7 +34,7 @@ jobs:
           fetch-depth: 2
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6.3.2
+        uses: aws-actions/configure-aws-credentials@v6.3.3
         with:
           role-to-assume: ${{ secrets.TERRAFORM_ROLE_ARN }}
           role-session-name: githubDeploymentWorkflow
